@@ -8,7 +8,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
-      - run: dotnet publish PCMonitor/PCMonitor.csproj -c Release -o dist
+      - run: dotnet publish PCMonitor/PCMonitor/PCMonitor.csproj -c Release -o dist
       - uses: actions/upload-artifact@v4
         with:
           name: PCMonitor
