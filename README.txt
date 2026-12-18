@@ -1,2 +1,1 @@
-1) Установи .NET 8 SDK. 2) Запусти PCMonitor\build.bat. 3) dist\PCMonitor.exe (запускается от администратора).
-Для FPS положи PresentMon.exe (консольная версия с github.com/GameTechDev/PresentMon) рядом с PCMonitor.exe.
+Загрузите ВСЕ файлы из этого архива в корень репозитория GitHub (включая папку .github). Сборка запустится сама: Actions -> Artifacts -> PCMonitor. В архиве будут PCMonitor.exe, PresentMon.exe, BatteryHub.exe - держите их в одной папке, запускайте PCMonitor.exe от администратора. Оверлей: Ctrl+Alt+O.

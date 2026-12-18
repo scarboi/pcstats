@@ -1,0 +1,34 @@
+name: build
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Build
+        run: |
+          $p = Get-ChildItem -Recurse -Filter *.csproj | Select-Object -First 1
+          dotnet publish $p.FullName -c Release -o dist
+      - name: PresentMon (FPS)
+        continue-on-error: true
+        run: |
+          gh release download --repo GameTechDev/PresentMon --pattern "PresentMon-*x64.exe" --dir pm
+          Copy-Item (Get-ChildItem pm\*.exe | Select-Object -First 1).FullName dist\PresentMon.exe
+      - name: BatteryHub (wireless devices)
+        continue-on-error: true
+        run: |
+          gh release download --repo krisgfx9/Wireless-Device-Battery-Monitor --pattern "*portable.zip" --dir bh
+          Expand-Archive (Get-ChildItem bh\*.zip | Select-Object -First 1).FullName bhx -Force
+          Copy-Item (Get-ChildItem bhx -Recurse -Filter BatteryHub.exe | Select-Object -First 1).FullName dist\BatteryHub.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PCMonitor
+          path: |
+            dist/PCMonitor.exe
+            dist/PresentMon.exe
+            dist/BatteryHub.exe
