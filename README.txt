@@ -1,0 +1,2 @@
+1) Установи .NET 8 SDK. 2) Запусти PCMonitor\build.bat. 3) dist\PCMonitor.exe (запускается от администратора).
+Для FPS положи PresentMon.exe (консольная версия с github.com/GameTechDev/PresentMon) рядом с PCMonitor.exe.

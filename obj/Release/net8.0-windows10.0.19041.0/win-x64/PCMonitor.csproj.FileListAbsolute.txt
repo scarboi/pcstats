@@ -1,0 +1,10 @@
+C:\Users\ShevelevSI\Desktop\esp32_streamdeck\PCMonitor\obj\Release\net8.0-windows10.0.19041.0\win-x64\PCMonitor.csproj.AssemblyReference.cache
+C:\Users\ShevelevSI\Desktop\esp32_streamdeck\PCMonitor\obj\Release\net8.0-windows10.0.19041.0\win-x64\MainWindow.baml
+C:\Users\ShevelevSI\Desktop\esp32_streamdeck\PCMonitor\obj\Release\net8.0-windows10.0.19041.0\win-x64\MainWindow.g.cs
+C:\Users\ShevelevSI\Desktop\esp32_streamdeck\PCMonitor\obj\Release\net8.0-windows10.0.19041.0\win-x64\App.g.cs
+C:\Users\ShevelevSI\Desktop\esp32_streamdeck\PCMonitor\obj\Release\net8.0-windows10.0.19041.0\win-x64\PCMonitor_MarkupCompile.cache
+C:\Users\ShevelevSI\Desktop\esp32_streamdeck\PCMonitor\obj\Release\net8.0-windows10.0.19041.0\win-x64\PCMonitor.g.resources
+C:\Users\ShevelevSI\Desktop\esp32_streamdeck\PCMonitor\obj\Release\net8.0-windows10.0.19041.0\win-x64\PCMonitor.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\ShevelevSI\Desktop\esp32_streamdeck\PCMonitor\obj\Release\net8.0-windows10.0.19041.0\win-x64\PCMonitor.AssemblyInfoInputs.cache
+C:\Users\ShevelevSI\Desktop\esp32_streamdeck\PCMonitor\obj\Release\net8.0-windows10.0.19041.0\win-x64\PCMonitor.AssemblyInfo.cs
+C:\Users\ShevelevSI\Desktop\esp32_streamdeck\PCMonitor\obj\Release\net8.0-windows10.0.19041.0\win-x64\PCMonitor.csproj.CoreCompileInputs.cache
