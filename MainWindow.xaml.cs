@@ -31,28 +31,25 @@ namespace PCMonitor
             {
                 var h = new WindowInteropHelper(this).Handle;
                 var d = new RID[] { new RID { page = 1, usage = 2, flags = 0x100, hwnd = h } };
-                RegisterRawInputDevices(d, 1, (uint)Marshal.SizeOf<RID>());
+                RegisterRawInputDevices(d, 1, (uint)Marshal.SizeOf<RID>()); RegisterHotKey(h, 1, 0x3, 0x4F);
                 HwndSource.FromHwnd(h).AddHook(Hook);
             };
-            Closing += (s, e) => { fps.Stop(); pc.Close(); };
+            Closing += (s, e) => { if (ov != null) ov.Close(); fps.Stop(); pc.Close(); };
         }
 
         IntPtr Hook(IntPtr h, int msg, IntPtr w, IntPtr l, ref bool handled)
-        { if (msg == 0x00FF) rawCount++; return IntPtr.Zero; }
+        { if (msg == 0x00FF) rawCount++; if (msg == 0x0312) { SwitchMode(); handled = true; } return IntPtr.Zero; }
 
         void Drag(object s, MouseButtonEventArgs e) { if (e.ButtonState == MouseButtonState.Pressed) DragMove(); }
         void CloseApp(object s, RoutedEventArgs e) => Close();
 
-        void ToggleMode(object s, RoutedEventArgs e)
+        void ToggleMode(object s, RoutedEventArgs e) { SwitchMode(); }
+        Overlay ov; string oCpu = "—", oGpu = "—";
+        void SwitchMode()
         {
             overlay = !overlay;
-            Topmost = overlay;
-            Width = overlay ? 300 : 560; Height = overlay ? 250 : 460;
-            Opacity = overlay ? 0.85 : 1;
-            timer.Interval = TimeSpan.FromSeconds(overlay ? 2 : 1);
-            ((System.Windows.Controls.Button)s).Content = overlay ? "Окно" : "Оверлей";
-            Cards.Columns = overlay ? 1 : 2;
-            Cards.Visibility = Visibility.Visible;
+            if (overlay) { if (ov == null) ov = new Overlay(); ov.Show(); Hide(); timer.Interval = TimeSpan.FromSeconds(2); }
+            else { if (ov != null) ov.Hide(); Show(); Activate(); timer.Interval = TimeSpan.FromSeconds(1); }
         }
 
         static void Upd(IHardware h) { h.Update(); foreach (var s in h.SubHardware) Upd(s); }
@@ -77,7 +74,7 @@ namespace PCMonitor
                         ?? s.FirstOrDefault(x => x.SensorType == SensorType.Temperature)?.Value;
                 var pw = s.FirstOrDefault(x => x.SensorType == SensorType.Power && x.Name.Contains("Package"))?.Value;
                 CpuT.Text = F(load, "%");
-                CpuInfo.Text = $"{cpu.Name}\n{F(t, " °C")}  •  {F(pw, " Вт")}";
+                oCpu = F(load, "%") + "  " + F(t, "°C"); CpuInfo.Text = $"{cpu.Name}\n{F(t, " °C")}  •  {F(pw, " Вт")}";
             }
             if (gpu != null)
             {
@@ -87,7 +84,7 @@ namespace PCMonitor
                 var vu = s.FirstOrDefault(x => x.Name == "GPU Memory Used")?.Value;
                 var vt = s.FirstOrDefault(x => x.Name == "GPU Memory Total")?.Value;
                 GpuT.Text = F(load, "%");
-                GpuInfo.Text = $"{gpu.Name}\n{F(t, " °C")}  •  VRAM {F(vu, "")}/{F(vt, " МБ")}";
+                oGpu = F(load, "%") + "  " + F(t, "°C"); GpuInfo.Text = $"{gpu.Name}\n{F(t, " °C")}  •  VRAM {F(vu, "")}/{F(vt, " МБ")}";
             }
             if (ram != null)
             {
@@ -113,12 +110,14 @@ namespace PCMonitor
                 mouseT = DateTime.Now;
                 System.Threading.Tasks.Task.Run(() => MouseData.Query()).ContinueWith(t => { mouse = t.Result; }, System.Threading.Tasks.TaskScheduler.Default);
             }
+            if (ov != null && ov.IsVisible) ov.Set(new[] { "CPU  " + oCpu, "GPU  " + oGpu, "RAM  " + RamT.Text, "FPS  " + FpsT.Text, "MOUSE  " + (mouse.Battery.HasValue ? mouse.Battery + "%" : "—") });
             MouseT.Text = mouse.Battery.HasValue ? mouse.Battery + "%" : "—";
             string hzTxt = (DateTime.Now - pollSeen).TotalSeconds < 6 ? pollMax + " Гц (измерено)" : "двигай мышь для замера Гц";
             MouseDetails.Text = $"{mouse.Name ?? "мышь не найдена"}\nПодключение: {mouse.Connection}\nЧастота: {hzTxt}\nDPI: {mouse.Dpi ?? "нужен SDK производителя"}";
         }
 
         [StructLayout(LayoutKind.Sequential)] struct RID { public ushort page, usage; public uint flags; public IntPtr hwnd; }
+        [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr h, int id, uint mod, uint vk);
         [DllImport("user32.dll")] static extern bool RegisterRawInputDevices(RID[] d, uint n, uint size);
     }
 
