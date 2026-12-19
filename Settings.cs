@@ -10,7 +10,7 @@ namespace PCMonitor
 {
     public class Settings
     {
-        public bool CpuLoad = true, CpuTemp = true, GpuLoad = true, GpuTemp = true, Ram = true, Fps = true, Devices = true, Vertical = true;
+        public bool CpuLoad = true, CpuTemp = true, GpuLoad = true, GpuTemp = true, Ram = true, Fps = true, Devices = true, Vertical = true, RamGb = true;
         public int Corner = 0;
         public double Opacity = 0.6, FontSize = 14;
         static string P => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PCMonitor", "settings.json");
@@ -50,6 +50,7 @@ namespace PCMonitor
             Sw("Загрузка GPU", () => s.GpuLoad, v => s.GpuLoad = v);
             Sw("Температура GPU", () => s.GpuTemp, v => s.GpuTemp = v);
             Sw("Оперативная память", () => s.Ram, v => s.Ram = v);
+            Sw("ОЗУ в ГБ (занято / всего)", () => s.RamGb, v => s.RamGb = v);
             Sw("FPS", () => s.Fps, v => s.Fps = v);
             Sw("Беспроводные устройства", () => s.Devices, v => s.Devices = v);
             Head("Вид");

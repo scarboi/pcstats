@@ -22,7 +22,7 @@ namespace PCMonitor
         bool overlay;
         FpsMeter fps = new FpsMeter();
         List<string> devs = new List<string>();
-        DateTime devT = DateTime.MinValue;
+        DateTime devT = DateTime.MinValue; bool devBusy;
 
         public MainWindow()
         {
@@ -41,7 +41,7 @@ namespace PCMonitor
         }
 
         IntPtr Hook(IntPtr h, int msg, IntPtr w, IntPtr l, ref bool handled)
-        { if (msg == 0x0312) { SwitchMode(); handled = true; } return IntPtr.Zero; }
+        { if (msg == 0x0312) { SwitchMode(); handled = true; } if (msg == 0x0219) devT = DateTime.Now.AddSeconds(-7); return IntPtr.Zero; }
 
         void Drag(object s, MouseButtonEventArgs e) { if (e.ButtonState == MouseButtonState.Pressed) DragMove(); }
         void CloseApp(object s, RoutedEventArgs e) => Close();
@@ -73,7 +73,7 @@ namespace PCMonitor
                       pc.Hardware.FirstOrDefault(h => h.HardwareType == HardwareType.GpuAmd) ??
                       pc.Hardware.FirstOrDefault(h => h.HardwareType == HardwareType.GpuIntel);
             var ram = pc.Hardware.FirstOrDefault(h => h.HardwareType == HardwareType.Memory);
-            string cL = "—", cT = "—", gL = "—", gT = "—", rL = "—";
+            string cL = "—", cT = "—", gL = "—", gT = "—", rL = "—", rG = "—";
 
             if (cpu != null)
             {
@@ -105,16 +105,18 @@ namespace PCMonitor
                 var free = s.FirstOrDefault(x => x.Name == "Memory Available")?.Value;
                 rL = F(load, "%");
                 RamT.Text = rL;
-                RamInfo.Text = F(used, "", 1) + " / " + F(used + free, " ГБ", 1);
+                rG = F(used, "", 1) + "/" + F(used + free, " ГБ", 1); RamInfo.Text = F(used, "", 1) + " / " + F(used + free, " ГБ", 1);
             }
-            string fL = fps.Fps > 0 ? fps.Fps.ToString("F0") : "—";
+            var fs = fps.Snapshot();
+            string fL = fs.fps > 0 ? fs.fps.ToString("F0") : "—";
             FpsT.Text = fL;
-            FpsInfo.Text = fps.Available ? (fps.App ?? "ожидание игры") : "положи PresentMon.exe рядом с программой";
+            FpsInfo.Text = fps.Available ? (fs.app ?? "ожидание игры") : "PresentMon не найден";
 
-            if ((DateTime.Now - devT).TotalSeconds > 60)
+            if (!devBusy && (DateTime.Now - devT).TotalSeconds > 10)
             {
-                devT = DateTime.Now;
-                System.Threading.Tasks.Task.Run(() => DeviceReader.Read()).ContinueWith(t => { devs = t.Result; });
+                devBusy = true; devT = DateTime.Now;
+                System.Threading.Tasks.Task.Run(() => DeviceReader.Read()).ContinueWith(t =>
+                { if (t.Status == System.Threading.Tasks.TaskStatus.RanToCompletion) devs = t.Result; devBusy = false; });
             }
             var list = devs;
             if (list.Count == 1 && list[0] == "__missing")
@@ -128,7 +130,7 @@ namespace PCMonitor
                 var it = new List<string>();
                 if (st.CpuLoad || st.CpuTemp) it.Add("CPU  " + Join(st.CpuLoad ? cL : null, st.CpuTemp ? cT : null));
                 if (st.GpuLoad || st.GpuTemp) it.Add("GPU  " + Join(st.GpuLoad ? gL : null, st.GpuTemp ? gT : null));
-                if (st.Ram) it.Add("RAM  " + rL);
+                if (st.Ram) it.Add("RAM  " + Join(rL, st.RamGb ? rG : null));
                 if (st.Fps) it.Add("FPS  " + fL);
                 if (st.Devices && !(list.Count == 1 && list[0] == "__missing")) it.AddRange(list);
                 ov.Set(it);
@@ -199,30 +201,65 @@ namespace PCMonitor
 
     class FpsMeter
     {
-        Process proc; public double Fps; public string App; public bool Available;
-        Queue<DateTime> q = new Queue<DateTime>();
+        Process proc; string path; DateTime lastLaunch = DateTime.MinValue;
+        public bool Available;
+        Dictionary<string, Queue<DateTime>> q = new Dictionary<string, Queue<DateTime>>();
+        static readonly string[] Ignore = { "dwm.exe", "explorer.exe", "PCMonitor.exe", "PresentMon.exe", "SearchHost.exe", "ShellExperienceHost.exe", "StartMenuExperienceHost.exe", "TextInputHost.exe", "LockApp.exe", "msedgewebview2.exe" };
+
         public void Start()
         {
-            string path = Embedded.Get("PresentMon.exe");
+            path = Embedded.Get("PresentMon.exe");
             if (path == null) return;
             Available = true;
-            proc = Process.Start(new ProcessStartInfo(path, "--output_stdout --stop_existing_session --no_console_stats") { RedirectStandardOutput = true, CreateNoWindow = true, UseShellExecute = false });
-            System.Threading.Tasks.Task.Run(() =>
+            Launch();
+        }
+
+        void Launch()
+        {
+            lastLaunch = DateTime.Now;
+            try
             {
-                int iApp = -1, iMs = -1; string line;
-                while ((line = proc.StandardOutput.ReadLine()) != null)
+                foreach (var o in Process.GetProcessesByName("PresentMon")) { try { o.Kill(); o.WaitForExit(2000); } catch { } }
+                var p = Process.Start(new ProcessStartInfo(path, "--output_stdout --stop_existing_session --no_console_stats")
+                { RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true, UseShellExecute = false });
+                proc = p;
+                p.ErrorDataReceived += (s, e) => { };
+                p.BeginErrorReadLine();
+                System.Threading.Tasks.Task.Run(() =>
                 {
-                    var c = line.Split(',');
-                    if (iMs < 0) { iApp = Array.IndexOf(c, "Application"); iMs = Array.IndexOf(c, "msBetweenPresents"); continue; }
-                    if (c.Length <= iMs) continue;
-                    lock (q)
+                    string line;
+                    while ((line = p.StandardOutput.ReadLine()) != null)
                     {
-                        App = c[iApp]; q.Enqueue(DateTime.Now);
-                        while (q.Count > 0 && (DateTime.Now - q.Peek()).TotalSeconds > 1) q.Dequeue();
-                        Fps = q.Count;
+                        if (line.StartsWith("Application,")) continue;
+                        int i = line.IndexOf(',');
+                        if (i <= 0) continue;
+                        string app = line.Substring(0, i);
+                        lock (q)
+                        {
+                            if (!q.TryGetValue(app, out var d)) { d = new Queue<DateTime>(); q[app] = d; }
+                            d.Enqueue(DateTime.Now);
+                        }
                     }
+                });
+            }
+            catch { }
+        }
+
+        public (double fps, string app) Snapshot()
+        {
+            if (!Available) return (0, null);
+            if ((proc == null || proc.HasExited) && (DateTime.Now - lastLaunch).TotalSeconds > 5) Launch();
+            lock (q)
+            {
+                string best = null; int bc = 0; var now = DateTime.Now;
+                foreach (var kv in q)
+                {
+                    while (kv.Value.Count > 0 && (now - kv.Value.Peek()).TotalSeconds > 1) kv.Value.Dequeue();
+                    if (Ignore.Contains(kv.Key, StringComparer.OrdinalIgnoreCase)) continue;
+                    if (kv.Value.Count > bc) { bc = kv.Value.Count; best = kv.Key; }
                 }
-            });
+                return (bc, best);
+            }
         }
         public void Stop() { try { proc?.Kill(); } catch { } }
     }

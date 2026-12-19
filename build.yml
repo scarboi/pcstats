@@ -10,24 +10,50 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
-      - name: PresentMon (FPS)
-        continue-on-error: true
+
+      - name: Download PresentMon and BatteryHub
         run: |
-          New-Item -ItemType Directory -Force Resources | Out-Null
-          gh release download --repo GameTechDev/PresentMon --pattern "PresentMon-*x64.exe" --dir pm
-          Copy-Item (Get-ChildItem pm\*.exe | Select-Object -First 1).FullName Resources\PresentMon.exe
-      - name: BatteryHub (wireless devices)
-        continue-on-error: true
-        run: |
-          New-Item -ItemType Directory -Force Resources | Out-Null
-          gh release download --repo krisgfx9/Wireless-Device-Battery-Monitor --pattern "*portable.zip" --dir bh
-          Expand-Archive (Get-ChildItem bh\*.zip | Select-Object -First 1).FullName bhx -Force
-          Copy-Item (Get-ChildItem bhx -Recurse -Filter BatteryHub.exe | Select-Object -First 1).FullName Resources\BatteryHub.exe
+          New-Item -ItemType Directory -Force Resources, pm, bh | Out-Null
+
+          $n = gh release view --repo GameTechDev/PresentMon --json assets --jq '.assets[].name'
+          Write-Host "PresentMon assets:"; $n
+          $pick = $n | Where-Object { $_ -match 'PresentMon' -and $_ -match '\.exe$' -and $_ -notmatch 'Service|Capture|Setup|Install' } |
+                  Sort-Object { if ($_ -match 'x64') {0} else {1} } | Select-Object -First 1
+          if ($pick) {
+            gh release download --repo GameTechDev/PresentMon --pattern $pick --dir pm
+            Copy-Item "pm\$pick" Resources\PresentMon.exe
+          } else {
+            $z = $n | Where-Object { $_ -match '\.zip$' } | Select-Object -First 1
+            if (-not $z) { throw "PresentMon: подходящий файл не найден" }
+            gh release download --repo GameTechDev/PresentMon --pattern $z --dir pm
+            Expand-Archive "pm\$z" pm\x -Force
+            $e = Get-ChildItem pm\x -Recurse -Filter PresentMon*.exe | Where-Object { $_.Name -notmatch 'Service|Capture' } | Select-Object -First 1
+            if (-not $e) { throw "PresentMon.exe не найден в архиве" }
+            Copy-Item $e.FullName Resources\PresentMon.exe
+          }
+
+          $n = gh release view --repo krisgfx9/Wireless-Device-Battery-Monitor --json assets --jq '.assets[].name'
+          Write-Host "BatteryHub assets:"; $n
+          $z = $n | Where-Object { $_ -match '\.zip$' } | Select-Object -First 1
+          if ($z) {
+            gh release download --repo krisgfx9/Wireless-Device-Battery-Monitor --pattern $z --dir bh
+            Expand-Archive "bh\$z" bh\x -Force
+            $e = Get-ChildItem bh\x -Recurse -Filter *.exe | Where-Object { $_.Name -notmatch 'unins|setup' } | Sort-Object Length -Descending | Select-Object -First 1
+          } else {
+            $x = $n | Where-Object { $_ -match '\.exe$' -and $_ -notmatch 'setup|install' } | Select-Object -First 1
+            if (-not $x) { throw "BatteryHub: подходящий файл не найден" }
+            gh release download --repo krisgfx9/Wireless-Device-Battery-Monitor --pattern $x --dir bh
+            $e = Get-Item "bh\$x"
+          }
+          if (-not $e) { throw "BatteryHub.exe не найден" }
+          Copy-Item $e.FullName Resources\BatteryHub.exe
+          Get-ChildItem Resources | Format-Table Name, Length
+
       - name: Build
         run: |
           $p = Get-ChildItem -Recurse -Filter *.csproj | Select-Object -First 1
           dotnet publish $p.FullName -c Release -o dist
-          Get-ChildItem Resources -ErrorAction SilentlyContinue | Format-Table Name, Length
+
       - uses: actions/upload-artifact@v4
         with:
           name: PCMonitor
