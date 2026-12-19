@@ -1,1 +1,1 @@
-Загрузите ВСЕ файлы из этого архива в корень репозитория GitHub (включая папку .github). Сборка запустится сама: Actions -> Artifacts -> PCMonitor. В архиве будут PCMonitor.exe, PresentMon.exe, BatteryHub.exe - держите их в одной папке, запускайте PCMonitor.exe от администратора. Оверлей: Ctrl+Alt+O.
+Загрузите все файлы в корень репозитория GitHub (с папкой .github). Actions -> Artifacts -> PCMonitor: один файл PCMonitor.exe со встроенными PresentMon и BatteryHub. Запуск от администратора. Оверлей: Ctrl+Alt+O.

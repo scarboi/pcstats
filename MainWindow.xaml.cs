@@ -138,6 +138,31 @@ namespace PCMonitor
         [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr h, int id, uint mod, uint vk);
     }
 
+    static class Embedded
+    {
+        public static string Get(string name)
+        {
+            try
+            {
+                string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PCMonitor", "bin");
+                Directory.CreateDirectory(dir);
+                string target = Path.Combine(dir, name);
+                using (var s = typeof(Embedded).Assembly.GetManifestResourceStream(name))
+                {
+                    if (s != null)
+                    {
+                        if (!File.Exists(target) || new FileInfo(target).Length != s.Length)
+                            using (var f = File.Create(target)) s.CopyTo(f);
+                        return target;
+                    }
+                }
+                string side = Path.Combine(Path.GetDirectoryName(Environment.ProcessPath), name);
+                return File.Exists(side) ? side : null;
+            }
+            catch { return null; }
+        }
+    }
+
     static class DeviceReader
     {
         public static List<string> Read()
@@ -145,8 +170,7 @@ namespace PCMonitor
             var res = new List<string>();
             try
             {
-                string dir = Path.GetDirectoryName(Environment.ProcessPath);
-                string exe = new[] { Path.Combine(dir, "BatteryHub.exe"), Path.Combine(dir, "BatteryHub", "BatteryHub.exe") }.FirstOrDefault(File.Exists);
+                string exe = Embedded.Get("BatteryHub.exe");
                 if (exe == null) return new List<string> { "__missing" };
                 var p = Process.Start(new ProcessStartInfo(exe, "--json") { RedirectStandardOutput = true, CreateNoWindow = true, UseShellExecute = false });
                 string json = p.StandardOutput.ReadToEnd();
@@ -179,8 +203,8 @@ namespace PCMonitor
         Queue<DateTime> q = new Queue<DateTime>();
         public void Start()
         {
-            string path = Path.Combine(Path.GetDirectoryName(Environment.ProcessPath), "PresentMon.exe");
-            if (!File.Exists(path)) return;
+            string path = Embedded.Get("PresentMon.exe");
+            if (path == null) return;
             Available = true;
             proc = Process.Start(new ProcessStartInfo(path, "--output_stdout --stop_existing_session --no_console_stats") { RedirectStandardOutput = true, CreateNoWindow = true, UseShellExecute = false });
             System.Threading.Tasks.Task.Run(() =>
